@@ -12,7 +12,8 @@ namespace ClothingInventory.Services
             if (quantity <= 0)
                 return (false, "Quantity must be at least 1.");
 
-            bool ok = _repo.RecordSale(product.Id, quantity);
+            int? userId = Session.CurrentUser?.Id;
+            bool ok = _repo.RecordSale(product.Id, quantity, userId);
 
             return ok
                 ? (true, $"Sale recorded: {quantity} x {product.Name}. Total: {(product.Price * quantity):C}")

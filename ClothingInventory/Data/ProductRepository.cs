@@ -65,6 +65,9 @@ namespace ClothingInventory.Data
                 Run(conn, @"
                       IF COL_LENGTH('dbo.Users', 'LastLogin') IS NULL
                       ALTER TABLE dbo.Users ADD LastLogin DATETIME2 NULL;");
+                Run(conn, @"
+                      IF COL_LENGTH('dbo.Sales', 'UserId') IS NULL
+                      ALTER TABLE dbo.Sales ADD UserId INT NULL;");
 
                 SeedUser(conn, "staff", "staff123", "Staff");
                 SeedUser(conn, "customer", "customer123", "Customer");
@@ -306,7 +309,7 @@ namespace ClothingInventory.Data
             return cmd.ExecuteNonQuery() > 0;
         }
 
-        public bool RecordSale(int productId, int quantity)
+        public bool RecordSale(int productId, int quantity, int? userId = null)
         {
             using var conn = Open();
             using var tx = conn.BeginTransaction();
@@ -315,8 +318,8 @@ namespace ClothingInventory.Data
             {
                 update.Transaction = tx;
                 update.CommandText = @"UPDATE dbo.Products
-                                       SET Quantity = Quantity - @q
-                                       WHERE Id = @id AND IsActive = 1 AND Quantity >= @q;";
+                               SET Quantity = Quantity - @q
+                               WHERE Id = @id AND IsActive = 1 AND Quantity >= @q;";
                 update.Parameters.Add("@q", SqlDbType.Int).Value = quantity;
                 update.Parameters.Add("@id", SqlDbType.Int).Value = productId;
 
@@ -330,10 +333,12 @@ namespace ClothingInventory.Data
             using (var insert = conn.CreateCommand())
             {
                 insert.Transaction = tx;
-                insert.CommandText = @"INSERT INTO dbo.Sales (ProductId, Quantity, UnitPrice, SoldAt)
-                                       SELECT Id, @q, Price, SYSDATETIME() FROM dbo.Products WHERE Id = @id;";
+                insert.CommandText = @"INSERT INTO dbo.Sales (ProductId, Quantity, UnitPrice, SoldAt, UserId)
+                               SELECT Id, @q, Price, SYSDATETIME(), @uid FROM dbo.Products WHERE Id = @id;";
                 insert.Parameters.Add("@q", SqlDbType.Int).Value = quantity;
                 insert.Parameters.Add("@id", SqlDbType.Int).Value = productId;
+                insert.Parameters.Add("@uid", SqlDbType.Int).Value =
+                    userId.HasValue ? (object)userId.Value : DBNull.Value;
                 insert.ExecuteNonQuery();
             }
 
